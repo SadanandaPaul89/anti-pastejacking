@@ -1,0 +1,20 @@
+{
+  "rules": [
+    {
+      "id": "crypto_btc_swap",
+      "name": "Bitcoin Address Substitution",
+      "pattern": "^(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$",
+      "risk_score": 100,
+      "action": "block",
+      "enabled": true
+    },
+    {
+      "id": "shell_rm_rf",
+      "name": "Recursive Delete Command",
+      "pattern": "rm\\s+(-[rRf]+|--recursive|--force)",
+      "risk_score": 95,
+      "action": "block",
+      "enabled": true
+    }
+  ]
+}
