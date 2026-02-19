@@ -37,18 +37,31 @@ class AlertDialog(QDialog):
 
         body = QHBoxLayout()
 
-        original_box = QTextEdit()
-        original_box.setReadOnly(True)
-        original_box.setPlainText(original)
-        original_box.setPlaceholderText("Original clipboard content")
+        # Use explicit flag from result to determine display mode
+        is_absolute_analysis = result.is_absolute_analysis
+        
+        if is_absolute_analysis:
+            # Show single box for absolute analysis
+            content_box = QTextEdit()
+            content_box.setReadOnly(True)
+            content_box.setPlainText(current)
+            content_box.setPlaceholderText("Clipboard content")
+            body.addWidget(self._wrap_box("Clipboard Content", content_box))
+        else:
+            # Show comparison for relative analysis
+            original_box = QTextEdit()
+            original_box.setReadOnly(True)
+            original_box.setPlainText(original)
+            original_box.setPlaceholderText("Original clipboard content")
 
-        current_box = QTextEdit()
-        current_box.setReadOnly(True)
-        current_box.setPlainText(current)
-        current_box.setPlaceholderText("Current clipboard content")
+            current_box = QTextEdit()
+            current_box.setReadOnly(True)
+            current_box.setPlainText(current)
+            current_box.setPlaceholderText("Current clipboard content")
 
-        body.addWidget(self._wrap_box("What You Copied", original_box))
-        body.addWidget(self._wrap_box("What Would Be Pasted", current_box))
+            body.addWidget(self._wrap_box("What You Copied", original_box))
+            body.addWidget(self._wrap_box("What Would Be Pasted", current_box))
+        
         layout.addLayout(body)
 
         buttons = QHBoxLayout()

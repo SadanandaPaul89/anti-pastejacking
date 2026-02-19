@@ -1,14 +1,15 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
-from .clipboard_monitor import ClipboardMonitor
+from .clipboard_monitor import ClipboardMonitor, ClipboardSnapshot
 from .detector import PastejackingDetector
 from .logging_utils import EventLogger
-from .models import DetectionResult
+from .models import DetectionResult, RiskLevel
 from .ui.alert_dialog import AlertDialog
 from .ui.main_window import MainWindow
 from .ui.tray import TrayController
@@ -65,14 +66,29 @@ class PastejackGuardApp:
             self.window.update_last_event("Restored clipboard content")
 
     def _check_clipboard_now(self) -> None:
-        history = list(self.monitor.history)
-        if len(history) < 2:
-            self.window.update_last_event("Clipboard history too small to compare")
+        # Read current clipboard content directly using Windows API
+        current_content = self.monitor.get_current_content()
+        
+        if not current_content:
+            self.window.update_last_event("Clipboard is empty")
             return
-        original = history[1]
-        current = history[0]
-        result = self.detector.analyze(original.content, current.content)
-        self._handle_detection_result(result, original, current, allow_restore=True)
+        
+        # Create a snapshot for the current content
+        now = datetime.utcnow()
+        current_snapshot = ClipboardSnapshot(timestamp=now, content=current_content)
+        
+        # Analyze current clipboard content absolutely (not relative to history)
+        # This checks for threats in the current content itself
+        result = self.detector.analyze_absolute(current_content)
+        
+        # For absolute analysis, pass the same snapshot twice (no comparison)
+        original_snapshot = ClipboardSnapshot(timestamp=now, content=current_content)
+        
+        if result.risk_level != RiskLevel.SAFE:
+            # Show alert for any detected threats
+            self._handle_detection_result(result, original_snapshot, current_snapshot, allow_restore=False)
+        else:
+            self.window.update_last_event("Clipboard content is safe")
 
     def _on_detection(self, result, original_snapshot, current_snapshot) -> None:
         if not self.protection_enabled:

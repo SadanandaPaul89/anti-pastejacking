@@ -18,6 +18,7 @@ class DetectionResult:
     risk_level: RiskLevel
     reasons: list[str] = field(default_factory=list)
     action: str = "allow"
+    is_absolute_analysis: bool = False  # True if analyzed independently, False if comparison
 
 
 @dataclass

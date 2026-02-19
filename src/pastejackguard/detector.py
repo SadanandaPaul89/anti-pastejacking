@@ -94,12 +94,80 @@ def contains_dangerous_command(value: str) -> Iterable[str]:
 
 
 class PastejackingDetector:
+    def analyze_absolute(self, content: str) -> DetectionResult:
+        """
+        Analyze clipboard content for absolute threats (not relative to history).
+        
+        This checks the current clipboard content against safety rules:
+        - Dangerous commands
+        - Cryptocurrency addresses
+        - Encoded payloads
+        - Suspicious patterns
+        
+        Args:
+            content: Clipboard content to analyze
+            
+        Returns:
+            DetectionResult with risk assessment
+        """
+        if not content or not content.strip():
+            return DetectionResult(0, RiskLevel.SAFE, [], "allow", is_absolute_analysis=True)
+        
+        risk_score = 0
+        reasons: list[str] = []
+        
+        # Check for dangerous commands
+        command_matches = list(contains_dangerous_command(content))
+        if command_matches:
+            risk_score = max(risk_score, 95)
+            reasons.append("DANGEROUS_COMMAND")
+        
+        # Check for cryptocurrency addresses (standalone)
+        if is_crypto_address(content):
+            risk_score = max(risk_score, 50)  # Lower risk for just having an address
+            reasons.append("CRYPTO_ADDRESS_DETECTED")
+        
+        # Check for URLs with suspicious patterns
+        if is_url(content):
+            # URLs themselves are not threats, but we'll note them
+            pass
+        
+        # Check for encoded payloads
+        if _looks_like_base64(content) or _looks_like_hex(content):
+            entropy = _entropy_score(content)
+            if entropy > 2.5:
+                risk_score = max(risk_score, 60)
+                reasons.append("ENCODED_PAYLOAD")
+        
+        # Check for suspicious patterns (multiple spaces, control chars, etc.)
+        if len(content) > 500 and content.count('\x00') > 0:
+            risk_score = max(risk_score, 70)
+            reasons.append("SUSPICIOUS_BINARY_CONTENT")
+        
+        # Determine risk level
+        risk_level = RiskLevel.SAFE
+        action = "allow"
+        if risk_score >= 95:
+            risk_level = RiskLevel.CRITICAL
+            action = "block"
+        elif risk_score >= 85:
+            risk_level = RiskLevel.HIGH
+            action = "warn"
+        elif risk_score >= 70:
+            risk_level = RiskLevel.MEDIUM
+            action = "warn"
+        elif risk_score >= 50:
+            risk_level = RiskLevel.MEDIUM
+            action = "allow"
+        
+        return DetectionResult(risk_score, risk_level, reasons, action, is_absolute_analysis=True)
+
     def analyze(self, original: str, current: str) -> DetectionResult:
         if not original or not current:
-            return DetectionResult(0, RiskLevel.SAFE, [], "allow")
+            return DetectionResult(0, RiskLevel.SAFE, [], "allow", is_absolute_analysis=False)
 
         if sha256_text(original) == sha256_text(current):
-            return DetectionResult(0, RiskLevel.SAFE, [], "allow")
+            return DetectionResult(0, RiskLevel.SAFE, [], "allow", is_absolute_analysis=False)
 
         risk_score = 0
         reasons: list[str] = []
@@ -136,4 +204,4 @@ class PastejackingDetector:
             risk_level = RiskLevel.MEDIUM
             action = "warn"
 
-        return DetectionResult(risk_score, risk_level, reasons, action)
+        return DetectionResult(risk_score, risk_level, reasons, action, is_absolute_analysis=False)

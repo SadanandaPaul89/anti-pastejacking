@@ -9,6 +9,7 @@ from PyQt6.QtGui import QClipboard
 
 from .detector import PastejackingDetector, sha256_text
 from .models import ClipboardEvent, DetectionResult, RiskLevel
+from .clipboard_utils import get_clipboard_text, set_clipboard_text
 
 
 @dataclass
@@ -49,14 +50,28 @@ class ClipboardMonitor:
         if self.last_snapshot:
             delta = now - self.last_snapshot.timestamp
             if delta <= self.mutation_window:
-                result = self.detector.analyze(self.last_snapshot.content, content)
+                # Use absolute analysis to check if current content is a threat
+                # Don't compare with previous - just analyze current content
+                result = self.detector.analyze_absolute(content)
                 if result.risk_level != RiskLevel.SAFE:
-                    self.on_detection(result, self.last_snapshot, snapshot)
+                    # Pass current snapshot twice (no comparison needed)
+                    self.on_detection(result, snapshot, snapshot)
 
         self.last_snapshot = snapshot
 
     def restore(self, snapshot: ClipboardSnapshot) -> None:
         self.clipboard.setText(snapshot.content)
+        # Also use native Windows clipboard API for reliability
+        set_clipboard_text(snapshot.content)
+
+    def get_current_content(self) -> Optional[str]:
+        """Get current clipboard content from Windows API with fallback to Qt."""
+        # Try native Windows clipboard first
+        content = get_clipboard_text()
+        if content is not None:
+            return content
+        # Fallback to Qt clipboard
+        return self.clipboard.text() or None
 
     def to_event(
         self,
